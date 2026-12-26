@@ -284,6 +284,6 @@ Five failures within 60 seconds give a 429. Scripts can use `PT_TOKEN`.
 ## License
 
 [MIT](LICENSE) (Copyright (c) 2026 asamizu). The font for the single character "※" embedded in
-`web/css/fonts.css` is made from Noto Sans CJK JP and is under the [SIL Open Font License 1.1](LICENSE-OFL.txt).
+`web/css/fonts.css` is made from Noto Sans CJK JP and is under the [SIL Open Font License 1.1](web/css/OFL.txt).
 The terminal itself, [xterm.js](https://github.com/xtermjs/xterm.js) (MIT), is not included: the
 browser loads it from jsDelivr.

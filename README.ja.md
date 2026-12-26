@@ -330,6 +330,6 @@ tty の入力バッファが埋まると `write` は `EAGAIN` を返す。**そ�
 ## ライセンス
 
 [MIT ライセンス](LICENSE)（Copyright (c) 2026 asamizu）。`web/css/fonts.css` に埋め込んだ「※」1 字の
-フォントは Noto Sans CJK JP から作ったもので、[SIL Open Font License 1.1](LICENSE-OFL.txt)。
+フォントは Noto Sans CJK JP から作ったもので、[SIL Open Font License 1.1](web/css/OFL.txt)。
 端末の部品 [xterm.js](https://github.com/xtermjs/xterm.js)（MIT）は入っておらず、ブラウザが
 jsDelivr から読み込む。
