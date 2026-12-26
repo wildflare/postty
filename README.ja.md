@@ -220,18 +220,25 @@ nginx で HTTPS を終端すればこの制限は無くなる。
 [Monocs](https://github.com/wildflare/monocs)（Raspberry Pi Zero 2 W の自作 OS）でも、**同じフォルダが
 そのまま**サービスとして動く。ブラウザから Monocs のシェルを使え、ファイラーで上げ下げもできる。
 
-このフォルダを `/root/postty` に送り（Monocs のリポジトリの
-`tools/uart/nos.py pushdir` が使える。要るのは `src/` `web/` `tools/` `Makefile`）、Monocs のシェルで:
+Monocs の Release のイメージ（0.1.10 から）には、標準で入っている。Monocs のシェルで:
+
+```sh
+passwd                                   # ユーザー名とパスワードを決める
+svc start /root/postty                   # 始める（ポートを変えるなら -p 番号）
+```
+
+ブラウザで `http://<Monocs のアドレス>:22888/` を開く（USB なら `192.168.7.2`）。起動のときから
+動かすなら、`/etc/services.txt` の `/root/postty` の行の頭の `# ` を外す（行がなければ足す）。
+
+入っていない SD カードに入れるときと、新しい版に入れ替えるときは、このフォルダを `/root/postty` に
+送り（Monocs のリポジトリの `tools/uart/nos.py pushdir` が使える。要るのは `src/` `web/` `tools/`
+`Makefile`）、Monocs のシェルで:
 
 ```sh
 cd /root/postty
 sh tools/page.sh && make                 # ページを作って、コンパイルする
 cp tools/,files.c /root/apps/            # ファイラーを開くコマンド（Linux ではシェルに植える関数）
 ```
-
-Monocs のシェルで `svc start /root/postty`（ポートを変えるなら `-p 番号`）。
-ブラウザで `http://<Monocs のアドレス>:22888/` を開く。起動のときから動かすなら、
-`/etc/services.txt` に `/root/postty` の 1 行を足す。
 
 Linux と違うところ:
 

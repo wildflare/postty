@@ -205,18 +205,25 @@ On [Monocs](https://github.com/wildflare/monocs), a bare-metal OS for the Raspbe
 **the same folder** runs as a service. You use the Monocs shell from a browser, and the file panel
 works too.
 
-Send this folder to `/root/postty` (`tools/uart/nos.py pushdir` in the Monocs repository does it;
-only `src/`, `web/`, `tools/` and `Makefile` are needed), then in the Monocs shell:
+The Monocs Release image (0.1.10 or later) already contains it. In the Monocs shell:
+
+```sh
+passwd                                   # choose the user name and password
+svc start /root/postty                   # start it (-p PORT changes the port)
+```
+
+Then open `http://<address of Monocs>:22888/` (`192.168.7.2` over USB). To start it at boot,
+remove the `# ` in front of `/root/postty` in `/etc/services.txt` (add the line if it is not there).
+
+If your SD card does not have it, or to replace it with a newer version, send this folder to
+`/root/postty` (`tools/uart/nos.py pushdir` in the Monocs repository does it; only `src/`, `web/`,
+`tools/` and `Makefile` are needed), then in the Monocs shell:
 
 ```sh
 cd /root/postty
 sh tools/page.sh && make                 # build the page, then compile
 cp tools/,files.c /root/apps/            # the command that opens the file panel
 ```
-
-Start it with `svc start /root/postty` (`-p PORT` changes the port) and open
-`http://<address of Monocs>:22888/`. To start it at boot, add the line `/root/postty` to
-`/etc/services.txt`.
 
 What differs from Linux:
 
