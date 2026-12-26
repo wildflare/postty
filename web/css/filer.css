@@ -1,0 +1,39 @@
+/* ---- ファイラー ----
+   端末に重ねるモーダルなので、閉じれば端末の広さは元のまま。
+   display:flex は開いている間だけ（閉じた dialog の display:none を潰さない） */
+#fp{width:94%;max-width:52em;height:84%;max-height:none;box-sizing:border-box;padding:0;
+ color:var(--fg);background:#0d0d0d;border:1px solid var(--line);
+ border-radius:8px;box-shadow:0 8px 40px #000;outline:none;font-size:1.05em;
+ &[open]{display:flex;flex-direction:column}
+ &::backdrop{background:rgb(0 0 0 / .6)}
+ &.drag{border-color:var(--accent)}
+ & header{display:flex;align-items:center;gap:.5em;padding:.7em .9em;
+  border-bottom:1px solid var(--line-soft)}
+ & footer{display:flex;flex-wrap:wrap;align-items:center;gap:.6em .9em;padding:.7em .9em;
+  border-top:1px solid var(--line-soft)}
+}
+#fpp{flex:1;color:var(--fg-strong);word-break:break-all;user-select:all}
+#fcl{padding:0 .45em;font-size:1.7em}
+#flist{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:.3em 0;outline:none}
+
+/* 行はタップしても押しやすい高さにする。字を大きくしただけだと詰まって見える。
+   一覧は最大 4000 行（LSMAX）なので、見えていない行は content-visibility で描かせない */
+.row{content-visibility:auto;contain-intrinsic-block-size:auto 2.3em;
+ display:flex;align-items:center;gap:.7em;padding:.45em .9em;min-height:2.3em;
+ &:hover{background:var(--panel)}
+ &.on{background:#243044}                  /* キーボードの選択。hover とは別に見せる */
+ &.dir{cursor:pointer}
+ &.dir .nm{color:var(--accent)}
+ & .nm{flex:1;word-break:break-all}
+ & .sz{color:var(--fg-dim);font-variant-numeric:tabular-nums}
+ & .dt{color:var(--fg-faint);font-size:.9em;white-space:nowrap}
+ & .dl{padding:.25em .55em;font-size:1.3em;line-height:1;color:var(--fg-mid);
+  text-decoration:none;border-radius:6px;
+  &:hover{color:var(--accent);background:#1f1f1f}
+ }
+}
+#fc{color:var(--warn);border-color:#5a3a3a;
+ &:hover{color:#f99;border-color:#8a5a5a}
+}
+#fst{flex:1;color:var(--fg-dim);white-space:nowrap}
+#fkb{color:#555;font-size:.9em}

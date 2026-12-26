@@ -1,0 +1,24 @@
+/* ---- ログイン画面 ---- */
+#lg{display:grid;place-items:center;min-height:100%;padding:2em 1em;box-sizing:border-box;
+ & input:not([type=checkbox]),& #b{display:block;width:100%;box-sizing:border-box;
+  margin:0 0 .6em;padding:.7em;border-radius:6px}
+ & label,& details{display:block;margin:1em 0 0;color:var(--fg-soft);font-size:.9em}
+ & summary{cursor:pointer}
+ & [type=checkbox]{accent-color:var(--accent)}
+}
+#card{width:100%;max-width:22em}
+#host{font-size:2em;font-weight:bold}
+#addr{margin:.3em 0 1.6em;color:var(--fg-soft);user-select:all;word-break:break-all}
+#b{font:inherit;font-weight:bold;color:#000;background:var(--accent);border:0;cursor:pointer;
+ &:disabled{background:var(--line);color:var(--fg-mid);cursor:default}
+}
+#er{min-height:1.3em;margin:.6em 0 0;color:#f77;font-size:.9em}
+#advn{margin:.2em 0 0;color:var(--fg-faint);font-size:.85em}   /* フォント欄への注記 */
+#fg{margin:.6em 0 0;padding:.4em .8em;font-size:.85em}
+#hlp{
+ & dl{margin:.6em 0 0}
+ & dt{margin:.8em 0 .15em;color:var(--fg)}
+ & dd{margin:0;color:var(--fg-mid);line-height:1.5;text-wrap:pretty}
+ & code{color:var(--accent)}
+ & .w{color:var(--warn)}
+}

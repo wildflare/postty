@@ -1,0 +1,27 @@
+[Unit]
+Description=postty (POST-only web terminal)
+After=network.target
+
+[Service]
+ExecStart=/home/pi/postty/postty
+WorkingDirectory=/home/pi
+Restart=always
+RestartSec=3
+# PAM の照合は unix_chkpwd 経由になるため、このユーザー自身しか認証できない。
+# ログインさせたいアカウントと User= を合わせること
+User=pi
+# 既定は 22888。nginx の裏に置くときは 22888 を nginx に譲り、アプリは 22889 で待つ
+# （PT_HOST=127.0.0.1 と一緒に）
+#Environment=PT_PORT=22889
+# 複数コアを使うなら（ポートは PT_PORT〜PT_PORT+N-1 を占有する）
+#Environment=PT_WORKERS=4
+# LAN に出さず nginx（nginx/postty.conf）か SSH トンネル越しに使うなら。
+# drop-in（/etc/systemd/system/postty.service.d/nginx.conf）に書いてもよい
+#Environment=PT_HOST=127.0.0.1
+# スクリプトから叩くための共有トークン
+#Environment=PT_TOKEN=...
+# ファイラーを開くコマンド名（既定は ,files）
+#Environment=PT_FILES=,files
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!-- ページの骨組み。`@include` の行は tools/bundle.awk がそのファイルの中身に置き換え、
+     1 枚の build/page.html にしてからサーバーへ埋め込む（Makefile）。
+     スクリプトは全部つないで 1 つの <script> になる。順番に意味があるので崩さないこと -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!-- Referer をどこへも出さない。cmd=r は放置中も飛び続けるので、1 往復ごとに
+     28B 前後を払うことになる。ここで一括して止めると fetch も CDN もリンクも
+     全部かかる（fetch ごとに referrerPolicy を書くより漏れがない） -->
+<meta name="referrer" content="no-referrer">
+<!-- 端末のプロンプト（&gt;_）。ファイルを増やしたくないので SVG を直接埋める -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M4 5.2 6.6 8 4 10.8M8.6 11.2h3.6' stroke='%233fb950' stroke-width='1.7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>postty</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-web-links@0.12.0/lib/addon-web-links.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-webgl@0.19.0/lib/addon-webgl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-search@0.16.0/lib/addon-search.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-unicode11@0.9.0/lib/addon-unicode11.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-image@0.9.0/lib/addon-image.js"></script>
+<style>
+/* @include css/base.css */
+/* @include css/fonts.css */
+/* @include css/terminal.css */
+/* @include css/login.css */
+/* @include css/filer.css */
+</style>
+</head>
+<body>
+
+<!-- 端末と、その上に重ねる小物（t=端末 / lk=リンクの行き先 / sr=検索欄） -->
+<div id="t"></div>
+<output id="lk" hidden></output>
+<search id="sr" hidden>
+ <input id="sq" placeholder="Find" aria-label="Find" autocomplete="off" spellcheck="false" autocapitalize="off">
+ <span id="sn" role="status"></span>
+ <button type="button" class="icon" id="su" title="Previous (Shift+Enter)">&uarr;</button>
+ <button type="button" class="icon" id="sd" title="Next (Enter)">&darr;</button>
+ <button type="button" class="icon" id="sx" title="Close (Esc)">&times;</button>
+</search>
+
+<!-- ログイン画面 -->
+<form id="lg" hidden><div id="card">
+<div id="host"></div>
+<div id="addr"></div>
+<input id="u" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="off">
+<input id="p" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
+<button id="b">Log in</button>
+<p id="er" role="alert"></p>
+<label><input type="checkbox" id="rm" checked> Remember on this browser</label>
+<details><summary>Appearance</summary>
+<input id="ff" placeholder="Font, e.g. Menlo (blank = default)" aria-label="Font" autocapitalize="off">
+<input id="fs" type="number" min="6" max="48" placeholder="Size" aria-label="Font size">
+<p id="advn">Applies after login.</p>
+<button type="button" class="btn" id="fg" hidden>Forget saved login</button>
+</details>
+<!-- 畳んでおく。以前ここに常時出していた説明文は消した（ad5350e）ので、
+     読みたい人だけ開く形にする -->
+<details id="hlp"><summary>Help</summary>
+<dl>
+<dt>Signing in</dt>
+<dd>Your system account &mdash; the same as SSH.</dd>
+<dt>Files</dt>
+<dd>Type <code class="fcmd">files</code> (or <code><span class="fcmd">files</span> /etc</code>)
+to browse. Drag files or folders onto the panel to upload; folders come down as
+<code>.zip</code>.</dd>
+<dt>Copy &amp; paste</dt>
+<dd>Select, then <code>Ctrl-C</code> to copy &mdash; with nothing selected it still
+sends <code>^C</code>. <code>Ctrl-V</code> pastes.</dd>
+<dt>Links &amp; search</dt>
+<dd><code>Ctrl</code>+click opens a link. <code>Ctrl+F</code> finds text, scrollback
+included, newest first: <code>Enter</code> goes down, <code>Shift+Enter</code> up,
+<code>Esc</code> closes. Inside vim or less <code>Ctrl+F</code> stays <code>^F</code>
+&mdash; use <code>Ctrl+Shift+F</code> there.</dd>
+<dt>Sessions</dt>
+<dd>Reload to reconnect to the same shell. <code>exit</code> ends it.</dd>
+<dt>Remember</dt>
+<dd>Stores your username and password in this browser.
+<span class="w">Leave it off on a shared machine.</span></dd>
+<dt class="pl">Not encrypted</dt>
+<dd class="pl"><span class="w">Plain HTTP.</span> Your password and keystrokes cross the
+network in the clear.</dd>
+</dl>
+</details>
+</div></form>
+
+<!-- ファイラー。モーダルの <dialog> なので、開いている間は後ろの端末に触れず
+     （焦点も移らない）、Esc と背景のクリック（closedby）で閉じるのはブラウザがやる -->
+<dialog id="fp" closedby="any" aria-labelledby="fpp">
+ <header><span id="fpp"></span><button type="button" class="icon" id="fcl" title="Close"
+  command="close" commandfor="fp">&times;</button></header>
+ <div id="flist" tabindex="-1" autofocus></div>
+ <footer>
+  <button type="button" class="btn" id="fu">Upload…</button>
+  <button type="button" class="btn" id="fd">Folder…</button>
+  <button type="button" class="btn" id="fc" hidden>Cancel</button>
+  <span id="fst" role="status"></span>
+  <span id="fkb">&uarr;&darr; move &middot; Enter open &middot; &#8679;Enter download
+   &middot; &#9003; up &middot; Esc close</span>
+ </footer>
+ <input type="file" id="fin" multiple hidden>
+ <input type="file" id="fdi" webkitdirectory hidden>
+</dialog>
+
+<script>
+/* @include js/dom.js */
+/* @include js/links.js */
+/* @include js/width.js */
+/* @include js/term.js */
+/* @include js/image.js */
+/* @include js/sound.js */
+/* @include js/reclog.js */
+/* @include js/ime.js */
+/* @include js/cursor.js */
+/* @include js/session.js */
+/* @include js/login.js */
+/* @include js/search.js */
+/* @include js/clipboard.js */
+/* @include js/keyup.js */
+/* @include js/transport.js */
+/* @include js/filer.js */
+/* @include js/upload.js */
+/* @include js/main.js */
+</script>
+</body>
+</html>

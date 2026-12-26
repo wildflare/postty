@@ -1,0 +1,19 @@
+/* 幅があいまいな記号（↓ → ○ … “ ” など）は、xterm.js も Claude Code も 1 マスで
+   数える。ところが日本語フォント（HackGen・BIZ UD ゴシックなど）は全角で描くので、
+   次の文字が右半分に重なって**打った文字が消えたように見える**。端末のフォントの
+   前にこの 2 つを置き、記号だけ半角の欧文フォントで描く（applyFont）。
+   unicode-range の外の文字（英数・かな漢字）は指定したフォントのまま。
+   1 つの @font-face は最初に見つかった 1 書体しか使わず、無い字は次の family へ
+   落ちるので、字の多い順に 2 段に分ける（Cascadia Mono は Windows 11 から） */
+@font-face{font-family:wt-amb1;
+ src:local('Cascadia Mono'),local('CascadiaMono-Regular'),
+     local('DejaVu Sans Mono'),local('DejaVuSansMono'),local('Menlo-Regular');
+ unicode-range:U+A7-A8,U+B0-B1,U+B4,U+B6,U+D7,U+F7,U+2010-203B,U+2103,U+2116,
+  U+2121-2122,U+2190-23FF,U+2460-24FF,U+25A0-27BF}
+@font-face{font-family:wt-amb2;src:local('Consolas');
+ unicode-range:U+A7-A8,U+B0-B1,U+B4,U+B6,U+D7,U+F7,U+2010-203B,U+2103,U+2116,
+  U+2121-2122,U+2190-23FF,U+2460-24FF,U+25A0-27BF}
+/* ※ は欧文フォントに無く、日本語フォントの全角の形で描かれて隣に重なる（桁を
+   ずらさないための割り切り）。点と細い X だけで薄く見落とすので、太らせた 1 字
+   だけのフォントで描く。komefont.py が次の 1 行を書き換える（手で直さない） */
+@font-face{font-family:wt-amb3;src:url(data:font/woff2;base64,d09GMk9UVE8AAAGsAAkAAAAABswAAAFmAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAADYkvBmAANAE2AiQDBgQGBWAHIBsoBiCehbHDLSSqlLNjv0B+31j7M7OHWjoLBfUsHoqoN/HQqGZbChriQeJdQ2y5RdIYhD8Ayvv7/27qfeQTO7S1sl66gYonaGaBRnEW6Xqexxpl81rG8rhHI5XMw9MiQTGIKGRiNLlnoK9N3ZBgnLy2FlDf6w7Ra051EncZCyZyRDgp3xUALYEZhCDVFZhdS4oa9zSj5i5RHx1p3XXU3NzV1dx81KU9tkxZ35f+/i+fZdu7/V/3HWPt7lrf10z/ruNTaxODO/roSLtNXpKqzDW3bbftiRjhf3lMpUr/hdoxMfd+myiI+GkbDigIYRFQmgHewnaEDP4vQy1TELEEDGITJp7YK6NV5GiT+P8fWCAAeIqA9eKM5Ybooo8QET8APD41TpRCBtnUBBzYUMt/D0CAfTZPEMQTKgC1B0sVcpJWwQBUxJSRtFQoCFGIIuDI+V7LD+neHhOjyegZ6Gurb+sY620aFggAAAA=);unicode-range:U+203B}/* komefont */

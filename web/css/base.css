@@ -1,0 +1,28 @@
+/* ---- 色と共通の部品 ---- */
+:root{
+ color-scheme:dark;
+ --fg:#ccc; --fg-strong:#eee; --fg-soft:#999; --fg-mid:#888; --fg-dim:#777; --fg-faint:#666;
+ --panel:#1a1a1a; --line:#3a3a3a; --line-soft:#262626;
+ --accent:#7aa2f7; --warn:#c88;
+}
+html,body{height:100%;margin:0;color:var(--fg);background:#000;
+ font-family:ui-monospace,Menlo,Consolas,monospace}
+/* display を書いた要素でも hidden が必ず勝つように */
+[hidden]{display:none!important}
+
+/* 枠つきのボタンと、字だけのボタン（× ↑ ↓）。
+   font は一括指定に inherit を混ぜない（font:1em inherit は宣言ごと捨てられる） */
+.btn{padding:.5em 1.1em;font:inherit;color:#aaa;background:none;
+ border:1px solid var(--line);border-radius:6px;cursor:pointer;
+ &:hover{color:var(--fg-strong);border-color:var(--fg-faint)}
+ &:disabled{color:#555;border-color:var(--line-soft);cursor:default}
+}
+.icon{padding:0 .3em;font:inherit;font-size:1.2em;line-height:1;color:#aaa;
+ background:none;border:0;cursor:pointer;
+ &:hover{color:var(--fg-strong)}
+}
+/* チェックボックスとファイル選択を除く入力欄 */
+input:not([type=checkbox],[type=file]){box-sizing:border-box;font:inherit;
+ color:var(--fg-strong);background:#141414;border:1px solid var(--line);
+ &:focus{outline:none;border-color:var(--accent)}
+}
