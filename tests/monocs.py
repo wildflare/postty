@@ -150,6 +150,18 @@ def term(wt):
     c = Term(wt)
     check('その後、また始められる', b'> ' in c.read(rb'> '), c.st)
     c.key(' exit\r'); c.read(rb'(?!)', 5)
+    # ssh で打ちかけの行を残して切り、つなぐ（つないだだけで動いてはいけない）
+    key = os.environ.get('NOS_SSH_KEY', os.path.expanduser('~/.ssh/id_ecdsa_monocs'))
+    p = subprocess.Popen(['ssh', '-tt', '-i', key, '-o', 'BatchMode=yes', f'monocs@{HOST}'],
+                         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2); p.stdin.write(b' echo ha""lf'); p.stdin.flush(); time.sleep(1)
+    p.kill(); p.wait(); time.sleep(1.5)
+    d = Term(wt)
+    got = d.read(rb'ha""lf|half', 5) + d.read(rb'(?!)', 1)
+    check('打ちかけの行は、動かずに出し直される', b'ha""lf' in got and b'half' not in got, got)
+    d.key('\r')
+    check('Enter を押すと動く', b'half' in d.read(rb'half', 5))
+    d.key(' exit\r'); d.read(rb'(?!)', 3)
 
 
 install()
