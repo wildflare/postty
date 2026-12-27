@@ -16,6 +16,13 @@
 #include <monocs.h>
 
 #define INSZ 65536
+/* シェルに、プロンプトと打ちかけの行を次の行へ出し直させる入力。Enter を送ると、切れる前に打ちかけていた行が動いてしまう
+   （古い Monocs にはないので、そのときだけ Enter） */
+#ifdef MONOCS_CONSOLE_REDRAW
+#define REDRAW MONOCS_CONSOLE_REDRAW
+#else
+#define REDRAW "\r"
+#endif
 
 enum { FREE, ASK, LIVE, OVER };     /* 空き / 引き継ぐかを聞いている / 写しを持っている / 終わった */
 
@@ -47,9 +54,9 @@ static void attach(struct con *c, int takeover) {
     c->flushes = monocs_console_input_flushes();
     c->inn     = 0;
     if(c->rows > 0) monocs_console_set_size(c->rows, c->cols);
-    /* プロンプトを出させる。アプリが動いていれば何も入れない（Enter がアプリに届いてしまう）。
+    /* プロンプトを出させる（REDRAW）。アプリが動いていれば何も入れない（Enter がアプリに届いてしまう）。
        引き継いだときは、打ちかけの行ごと描き直す Ctrl-L */
-    if(!monocs_app_running()) monocs_console_input(takeover ? "\x0c" : "\r", 1);
+    if(!monocs_app_running()) monocs_console_input(takeover ? "\x0c" : REDRAW, 1);
 }
 
 static void ask(struct con *c) {
