@@ -134,7 +134,6 @@ with tempfile.TemporaryDirectory() as d, page() as ws:
     print('== 速さの表示（?perf） ==')
     ev(ws, "window.__old=1"); ws.cmd('Page.navigate', url=ev(ws, "location.origin+'/?perf&t='+tok+'&sid='+sid"))
     wait(ws, "!window.__old && !!document.getElementById('perf') && off>0", 30); time.sleep(1)
-    ev(ws, "q.push(' ');pump()"); time.sleep(.5)      # 出し直しがちょうど上限で終わると、次の出力までは返事を送らない
     ev(ws, "(()=>{let n=0;const t=setInterval(()=>{term.write('\\x1b[5n');if(++n>=80)clearInterval(t)},50)})()")
     time.sleep(3.5)
     got = ev(ws, "document.getElementById('perf').textContent")

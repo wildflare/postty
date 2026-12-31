@@ -200,3 +200,15 @@ with page() as ws:
        const t=await new Blob(window.__in).text(), m=t.match(/^\\d{6}(?=\\r$)/mg)||[];
        return m.length===200000 && m.every((x,i)=>+x===100000+i); })()""") is True,
        ev(ws, "window.__in.length"))
+
+    print('-- 読み込み直したとき、出し直しの終わりを見分ける --')
+    # 前の出力が窓（512KB）より多いと、出し直しは 1 回の上限ちょうどで終わる。次の出力が来なくても、そこで終わりとする
+    idle(ws)
+    ev(ws, r"""api('/?cmd=w&sid='+sid,'seq 1 110000; printf "\\033[c"; sleep 3; echo ZZRE""PLAY; exec sleep 60\n')""")
+    wait(ws, f"/^ZZREPLAY$/m.test({SCREEN})", 30); time.sleep(1)
+    ev(ws, "window.__old=1"); ws.cmd('Page.navigate', url=ev(ws, "location.origin+'/?t='+tok+'&sid='+sid"))
+    wait(ws, f"!window.__old && typeof replay==='boolean' && off>0 && /^ZZREPLAY$/m.test({SCREEN})", 30); time.sleep(1)
+    check('打たなくても、出し直しが終わる', ev(ws, "replay") is False, ev(ws, "[replay,off,count]"))
+    check('出し直しの中の問い合わせには答えない', ev(ws, "count") == 0, ev(ws, "count"))
+    ev(ws, "term.write('\\x1b[5n')"); time.sleep(1)
+    check('その後の問い合わせには答える', ev(ws, "count") == 1, ev(ws, "count"))

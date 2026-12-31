@@ -133,6 +133,10 @@ static void send_data(struct sess *s, struct evhttp_request *req, const char *d,
     char off[24];
     snprintf(off, sizeof off, "%llu", next);
     evhttp_add_header(req->output_headers, "X-Offset", off);
+    if(next < s->total) {               /* 上限で切れた。いまの終わりを知らせる（出し直しがどこまでかを見分ける）*/
+        snprintf(off, sizeof off, "%llu", s->total);
+        evhttp_add_header(req->output_headers, "X-End", off);
+    }
     add_hdrs(req, CTYPE);
     struct reply *r = n > BIG ? malloc(sizeof *r + n) : NULL;
     if(r) {

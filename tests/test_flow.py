@@ -78,6 +78,14 @@ check('中身は同じ', got and len(base64.b64decode(got[1])) == 1_500_000, len
 data, zipped, plain = slow_read(600_000, 2e6, gz=False)
 check('読めない相手には縮めない', zipped == 0 and b'\nEND' in data, (zipped, plain))
 
+print('== 上限で切れたときだけ、終わりの位置を知らせる ==')
+w(s, "seq 1 110000; echo ''QQ\r"); time.sleep(2)
+st, b, h = r(s, 0, timeout=6); first = int(h['X-Offset']); end1 = int(h.get('X-End', 0))
+check('続きがあるときは付く', len(b) == 262144 and end1 > first, (len(b), first, end1))
+st, b, h = r(s, end1 - 100, timeout=6)
+check('終わりまで返したときは付かない', int(h['X-Offset']) == end1 and 'X-End' not in h, (end1, h.get('X-Offset'), h.get('X-End')))
+off = end1
+
 print('== 読むのをやめても、コマンドは最後まで進む ==')
 with tempfile.TemporaryDirectory() as d:
     w(s, CMD.replace('echo END', f'touch {d}/done'))

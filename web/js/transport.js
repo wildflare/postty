@@ -7,7 +7,7 @@ let typed = 0;                       /* 最後に打った時刻 */
 /* 読み込み直すと、前に出した分がもう一度流れてくる。その中の問い合わせ（ESC[c など。
    画像を出す道具がよく使う）に答え直すと、聞いた相手はもう居ないので、返事が
    プロンプトに打ち込まれる。出し直しの間は、端末が作った返事だけを捨てる */
-let replay = Boolean(oldSid);
+let replay = Boolean(oldSid), replayEnd = 0;       /* replayEnd は、開いたときの出力の終わり */
 const REPLY = /^\x1b(\[[?>]?[\d;]*\$?[cnRtSy]|[P\]])/;
 term.onData(d => {
   if ((replay || !tok) && REPLY.test(d)) return;    /* ログインが切れている間も、返事は預からない */
@@ -126,8 +126,6 @@ async function release() {
   pump();
 }
 
-const OUTMAX = 262144;               /* 1 回の cmd=r で返る上限（wt.h の OUTMAX）*/
-
 /* ---- 下り（cmd=r → 画面） ----
    since= で続きの位置を伝える。応答の X-Offset が次の位置 */
 let off = 0;
@@ -195,7 +193,6 @@ let moved = () => {};                /* off が進んだ・take が終わった�
 async function take(res, next, before, mine) {
   const from = Number(res.headers.get('X-From'));  /* 溢れて飛んだときだけ付く */
   const reader = res.body?.getReader();
-  let len = 0;
   try {
     if (!await before) {
       reader?.cancel().catch(() => {});
@@ -207,7 +204,6 @@ async function take(res, next, before, mine) {
       term.write('\x18');                           /* CAN。読みかけの列を打ち切る */
     }
     for (let part; reader && !(part = await reader.read()).done;) {
-      len += part.value.length;
       await written;                                /* 前のぶんを端末が読み終わるまで */
       if (tok !== mine) return false;               /* 待つ間にログアウト・入り直した。続きは新しいほうが取る */
       off += part.value.length;
@@ -220,9 +216,13 @@ async function take(res, next, before, mine) {
   }
   if (tok !== mine) return false;
   off = next;                                       /* サーバーが入れ替わって番号が戻ったときも、ここで合う */
-  if (len < OUTMAX && replay) {                     /* 上限いっぱいなら出し直しの続きがある */
-    await written;                                  /* 出し直しの中の問い合わせに答え終わってから */
-    replay = false;
+  if (replay) {
+    const end = Number(res.headers.get('X-End'));   /* 続きがあるときだけ付く */
+    replayEnd ||= end || next;
+    if (!end || next >= replayEnd) {
+      await written;                                /* 出し直しの中の問い合わせに答え終わってから */
+      replay = false;
+    }
   }
   return true;
 }
