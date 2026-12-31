@@ -19,6 +19,8 @@
 // 詳しい設計と根拠は SPEC.md を見ること。
 
 #include "wt.h"
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 
 /* スクリプト用の固定トークン（PT_TOKEN）。空なら使わない（auth.c の auth_ok）*/
 char g_token[TOKEN_MAX];
@@ -103,7 +105,13 @@ void srv_free(void) {
 int srv_bind(const char *host, int port) {
     base = event_base_new();
     evh = evhttp_new(base);
-    if(evhttp_bind_socket(evh, host, port) != 0) { srv_free(); return -1; }
+    struct evhttp_bound_socket *b = evhttp_bind_socket_with_handle(evh, host, port);
+    if(b == NULL) { srv_free(); return -1; }
+    /* 返事の終わりの切れ端を、すぐ送る。付けないと、切れ端は前のぶんの受け取りの知らせを待ち（Nagle）、
+       相手はその知らせを約 40ms 遅らせるので、大きな出力が 1 往復ごとに 44ms 止まる（1.5MB/s で頭打ち）。
+       Linux では、受け付けた接続が待ち受けの設定を受け継ぐ。Monocs の TCP はもともと待たない */
+    int on = 1;
+    setsockopt(evhttp_bound_socket_get_fd(b), IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
     /* 既定は無制限。libevent は本文を全部メモリに載せてからコールバックを呼ぶので、
        ここが実質のメモリ上限になる。cmd=w は take_body 側が RDMAX で弾く */
     evhttp_set_max_body_size(evh, BODYMAX);

@@ -14,6 +14,9 @@ with page() as ws:
                    "&&document.documentElement.scrollWidth<=innerWidth", 5),
           ev(ws, "[document.documentElement.scrollWidth, document.documentElement.scrollHeight,"
                  " innerWidth, innerHeight]"))
+    check('?perf が無ければ、速さの表示は出ない', ev(ws, "document.getElementById('perf')") is None)
+    check('裏の入力欄は、文章作成の補助を断る（Edge の青い点）',
+          ev(ws, "[kbd.getAttribute('writingsuggestions'), kbd.spellcheck]") == ['false', False])
     check('WebGL で描いている' if not DOM else 'WebGL が無ければ DOM で描く',
           ev(ws, "!!document.querySelector('.xterm-rows')") is DOM)
     check('タイトルにサーバー名が入る',

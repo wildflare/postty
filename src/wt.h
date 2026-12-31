@@ -42,12 +42,17 @@
 
 #define MAXS    8       // 1 ワーカーあたりの同時シェル数
 #define MAXW    16      // ワーカー数の上限
-#define BUFSZ   262144  // セッションごとの出力バッファ（256KB × MAXS = 2MB）
+#define BUFSZ   524288  // セッションごとの出力バッファ（512KB × MAXS = 4MB）。OUTMAX の 2 倍（下）
 /* 読み手が追いつくまでシェルの出力を止めておく秒数の上限。過ぎたら読み手は
    居ないとみなし、溢れるに任せて流す（タブを閉じてもコマンドは進む） */
 #define HOLDSEC 10
-/* 1 回の cmd=r で返す上限。cmd=w の本文上限でもあり、超えたら 413 で断る
-   （web/js/transport.js は WCHUNK でこれより小さく切って送る）*/
+/* 1 回の cmd=r で返す上限（web/js/transport.js の OUTMAX と合わせる）。端末のゲームの絵は 1 枚 200KB ほど
+   あり、64KB では 1 枚に 3〜4 往復かかって、Wi-Fi の遅れのぶんだけコマが飛んだ */
+#define OUTMAX  262144
+/* ブラウザは、OUTMAX までを受け取っている途中で次を頼む（transport.js の readLoop）。そのとき返すものが
+   必ず残っているように、窓は 2 倍要る。同じ大きさだと、窓が埋まって PTY を止めたまま両方が待ち合う */
+_Static_assert(BUFSZ >= 2 * OUTMAX, "BUFSZ");
+/* cmd=w の本文の上限。超えたら 413 で断る（transport.js は WCHUNK でこれより小さく切って送る）*/
 #define RDMAX   65536
 /* 返事を保留する秒数。長いほど放置中の通信が減るが、前段のプロキシが
    「上流が黙っている」と見なす時間より短くないと切られる。既定値は

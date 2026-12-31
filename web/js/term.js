@@ -41,6 +41,10 @@ const screenBox = $('t').querySelector('.xterm-screen');
 /* xterm が打鍵を拾うために置いている裏の textarea。入力の記録・IME・refocus・
    右クリックのメニューが使う */
 const kbd = $('t').querySelector('.xterm-helper-textarea');
+/* 文章を書く欄ではないと知らせる。Edge は入力欄の横に文章作成の印（青い点）を出し、この欄は
+   カーソルに付いて動くので、端末のゲームでは点が画面じゅうを飛び回ってノイズに見えた（2026-12-31） */
+kbd.setAttribute('writingsuggestions', 'false');
+kbd.setAttribute('spellcheck', 'false');
 
 /* フォントは Terminal を作ったあとでも options で変えられる。
    セルの大きさが変わるので fit してサイズを PTY に伝え直す。

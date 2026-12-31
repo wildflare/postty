@@ -3,6 +3,8 @@
    この性質を壊すとマルチワーカーが壊れる。 */
 #include "wt.h"
 #include <errno.h>
+#include <time.h>
+#include <zlib.h>
 
 /* ===== セッション =====
    ブラウザごとの出力バッファ。ID はクライアントが作って毎回送ってくるので、
@@ -22,6 +24,7 @@ struct sess {
     pid_t pid;                          // シェルのプロセス ID
     char  id[9];                        // シェルの番号。作り直すたびに変わる（cmd=z が返す）
     struct event *ev;                   // PTY 読み取りイベント
+    int   zip;                          // 回線が遅いので、大きな返事は縮めて送る
     int   done;                         // シェルが終わった。もう何もできない
     /* 上り。PTY が受け取り切れなかったぶんと、その返事を待たせている cmd=w。
        下りの pend / since と同じ形にしてある */
@@ -42,7 +45,11 @@ int sess_done(const struct sess *s) { return s->done; }
 
 // 書き込み位置は total から決まるので、読み書きの目印は total ひとつで足りる
 static void wbuf(struct sess *s, const char *d, size_t n) {
-    for(size_t i = 0; i < n; i++) s->buf[s->total++ % BUFSZ] = d[i];
+    while(n) {
+        size_t at = s->total % BUFSZ, k = n < BUFSZ - at ? n : BUFSZ - at;
+        memcpy(s->buf + at, d, k);
+        s->total += k; d += k; n -= k;
+    }
 }
 
 // since から読めるだけ読む。溢れて消えた分は諦めて最古から返す
@@ -51,18 +58,96 @@ static size_t rbuf(struct sess *s, unsigned long long since,
     unsigned long long oldest = s->total > BUFSZ ? s->total - BUFSZ : 0;
     if(since < oldest) since = oldest;
     if(since > s->total) since = s->total;
-    size_t n = 0;
-    while(since + n < s->total && n < max) { out[n] = s->buf[(since + n) % BUFSZ]; n++; }
+    size_t n = s->total - since < max ? (size_t)(s->total - since) : max;
+    size_t at = since % BUFSZ, k = n < BUFSZ - at ? n : BUFSZ - at;
+    memcpy(out, s->buf + at, k);
+    memcpy(out + k, s->buf, n - k);
     *next = since + n;
     return n;
 }
 
-static void send_data(struct evhttp_request *req, const char *d, size_t n,
+/* ===== 出力の返事 =====
+   小さいもの（打鍵のエコーなど）は、そのまま 1 回で返す。BIG を超えるもの（端末のゲームの絵など）は
+   送るのにかかった時間を測り、回線が遅ければ、次から gzip で縮めて返す。Sixel は 6 割ほどになる。
+   速い回線で縮めると、縮める計算のほうが遅い（Monocs で 12MB/s ほど）ので、測って決める */
+#define BIG   32768
+#define SLOW  6e6                   /* これより遅ければ縮める（バイト/秒）*/
+#define FAST  12e6                  /* 縮めていて、これより速ければやめる */
+#define INSOCK 65536                /* 測るときに除くぶん。送信バッファに入っただけで、まだ届いていない */
+
+struct reply {
+    int *zip;                       /* そのセッションで縮めるか（結果をここへ書く）*/
+    size_t n, at, out;              /* 全部・渡したところまで・送った量 */
+    double start, cpu;              /* 始めた時刻と、縮めるのに使った時間 */
+    int gz;
+    z_stream z;
+    char d[];
+};
+
+static double now_sec(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec / 1e9;
+}
+
+/* 縮めるなら 16KB ずつ（Monocs では、同じコアの ssh などを待たせない）。縮めないなら全部を 1 回で */
+static int reply_fill(void *arg, struct evbuffer *out) {
+    struct reply *r = arg;
+    if(r->at == r->n) return STREAM_DONE;
+    if(!r->gz) {
+        evbuffer_add(out, r->d, r->n);
+        r->at = r->out = r->n;
+        return STREAM_MORE;
+    }
+    double t = now_sec();
+    size_t k = r->n - r->at < 16384 ? r->n - r->at : 16384;
+    unsigned char b[20480];         /* 縮まらないものは、少しだけ増える */
+    r->z.next_in = (unsigned char *)r->d + r->at;
+    r->z.avail_in = (unsigned)k;
+    r->at += k;
+    do {
+        r->z.next_out = b;
+        r->z.avail_out = sizeof b;
+        deflate(&r->z, r->at == r->n ? Z_FINISH : Z_SYNC_FLUSH);
+        evbuffer_add(out, b, sizeof b - r->z.avail_out);
+        r->out += sizeof b - r->z.avail_out;
+    } while(r->z.avail_out == 0);
+    r->cpu += now_sec() - t;
+    return STREAM_MORE;
+}
+
+static void reply_end(void *arg) {
+    struct reply *r = arg;
+    double wait = now_sec() - r->start - r->cpu;
+    if(r->at == r->n && r->out > INSOCK + BIG) {
+        double speed = (double)(r->out - INSOCK) / (wait > 1e-6 ? wait : 1e-6);
+        if(speed < SLOW) *r->zip = 1;
+        if(speed > FAST) *r->zip = 0;
+    }
+    if(r->gz) deflateEnd(&r->z);
+    free(r);
+}
+
+static void send_data(struct sess *s, struct evhttp_request *req, const char *d, size_t n,
                       unsigned long long next) {
     char off[24];
     snprintf(off, sizeof off, "%llu", next);
     evhttp_add_header(req->output_headers, "X-Offset", off);
     add_hdrs(req, CTYPE);
+    struct reply *r = n > BIG ? malloc(sizeof *r + n) : NULL;
+    if(r) {
+        memset(r, 0, sizeof *r);
+        r->zip = &s->zip;
+        r->n = n;
+        r->start = now_sec();
+        memcpy(r->d, d, n);
+        const char *ae = evhttp_find_header(req->input_headers, "Accept-Encoding");
+        r->gz = s->zip && ae && strstr(ae, "gzip")
+                && deflateInit2(&r->z, 1, Z_DEFLATED, 15 + 16, 8, Z_HUFFMAN_ONLY) == Z_OK;
+        if(r->gz) evhttp_add_header(req->output_headers, "Content-Encoding", "gzip");
+        stream_start(req, reply_fill, reply_end, r);
+        return;
+    }
     struct evbuffer *buf = evbuffer_new();
     if(n) evbuffer_add(buf, d, n);
     evhttp_send_reply(req, HTTP_OK, "", buf);
@@ -85,13 +170,13 @@ static struct evhttp_request *take_pend(struct sess *s) {
 static void reply_pend(struct sess *s, const char *d, size_t n,
                        unsigned long long next) {
     struct evhttp_request *req = take_pend(s);
-    if(req) send_data(req, d, n, next);
+    if(req) send_data(s, req, d, n, next);
 }
 
 // 新しい出力が出たら、待っている cmd=r に即座に返す
 static void flush_pend(struct sess *s) {
     if(s->pend == NULL) return;          /* 誰も待っていなければ読み出さない */
-    char out[RDMAX];
+    char out[OUTMAX];
     unsigned long long next;
     size_t n = rbuf(s, s->since, out, sizeof out, &next);
     if(n) reply_pend(s, out, n, next);
@@ -343,11 +428,20 @@ void handle_read(struct evhttp_request *req, struct sess *s,
     unsigned long long since = sv ? strtoull(sv, NULL, 10) : 0;
     reply_pend(s, NULL, 0, s->since);   /* 二重の保留は古い方を空で返す */
 
-    char out[RDMAX];
+    char out[OUTMAX];
     unsigned long long next;
     size_t n = rbuf(s, since, out, sizeof out, &next);
-    caught_up(s, next - n);             /* since= は「そこまで受け取った」の知らせ */
-    if(n > 0) { send_data(req, out, n, next); return; }
+    if(next - n > since) {              /* 溢れて飛んだ。続きがどこからかを知らせる（ふだんは付けない）*/
+        char from[24];
+        snprintf(from, sizeof from, "%llu", next - n);
+        evhttp_add_header(req->output_headers, "X-From", from);
+    }
+    /* since= は「そこまで受け取った」の知らせ。前のぶんを受け取っている途中で次を頼むときは、
+       受け取り終えた位置を got= で別に知らせてくる */
+    const char *gv = evhttp_find_header(keys, "got");
+    unsigned long long got = gv ? strtoull(gv, NULL, 10) : next - n;
+    caught_up(s, got < next - n ? got : next - n);
+    if(n > 0) { send_data(s, req, out, n, next); return; }
 
     /* まだ何も出ていない。返事をせずに保留する ＝ これがプッシュの仕掛け。
        持つのは since ではなく rbuf が切り下げた next。サーバーを入れ替えたり

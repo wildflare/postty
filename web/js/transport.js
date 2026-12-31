@@ -126,7 +126,7 @@ async function release() {
   pump();
 }
 
-const RDMAX = 65536;                 /* 1 回の cmd=r で返る上限（wt.h の RDMAX）*/
+const OUTMAX = 262144;               /* 1 回の cmd=r で返る上限（wt.h の OUTMAX）*/
 
 /* ---- 下り（cmd=r → 画面） ----
    since= で続きの位置を伝える。応答の X-Offset が次の位置 */
@@ -173,71 +173,127 @@ function skipTorn(body) {
   return st ? body.subarray(i) : body;
 }
 
-/* 端末が読み終わるまで待つ。待たずに次を取ると、画像や大量の出力で xterm の中に
-   溜まり続ける。サーバーはこちらが聞きにいくまでシェルを待たせる（SPEC.md 3 章）*/
+/* 端末が読み終わるまで待つ。待たずに取り続けると、画像や大量の出力で xterm の中に
+   溜まり続ける。サーバーはこちらが受け取るまでシェルを待たせる（SPEC.md 3 章）*/
 const writeAll = body => new Promise(done => term.write(body, done));
+let written = Promise.resolve();
 
 function loggedOut() {
   tok = '';
   guard(false);
 }
 
-/* 1 本読んで端末に書く。続けるなら true、ここで止まる（ログアウト・シェルが
-   終わった）なら false */
-async function readOnce(mine) {
-  rctl = new AbortController();
-  const timer = setTimeout(() => rctl.abort(), RTMO);
-  let res, body;
-  try {
-    res = await api(`/?cmd=r&sid=${sid}&since=${off}`, undefined, rctl.signal);
-    if (res.ok) body = await res.bytes();
-  } catch (e) {
-    /* AbortError は裏へ回った・時間切れ。すぐ聞き直す。それ以外は通信の失敗 */
-    if (e.name !== 'AbortError') await nap(1000);
-    return true;
-  } finally {
-    clearTimeout(timer);
-  }
+/* 頼んであるのにまだ端末へ書いていないぶんが、これより少なくなったら次を頼む。1 往復（数 ms）の
+   あいだ回線が空かないだけあればよい。早すぎると、2 本が回線を分け合って、いま要るほうが遅れる。
+   端末が読み終わらない間は減らないので、ためすぎることもない */
+const AHEAD = 65536;
+let moved = () => {};                /* off が進んだ・take が終わったときに呼ぶ（readLoop が待つ）*/
 
-  if (res.status === 401) {
-    expired(mine);
+/* 返事の本文を、届いたぶんから端末に書く。before は前の返事の take（順番を守る）。
+   最後まで書いたら true。途中で切れた・前のぶんが
+   切れていたら false（off は書けたところまで進んでいるので、続きから頼み直せる）*/
+async function take(res, next, before, mine) {
+  const from = Number(res.headers.get('X-From'));  /* 溢れて飛んだときだけ付く */
+  const reader = res.body?.getReader();
+  let len = 0;
+  try {
+    if (!await before) {
+      reader?.cancel().catch(() => {});
+      return false;
+    }
+    if (from) {
+      torn = true;
+      off = from;
+      term.write('\x18');                           /* CAN。読みかけの列を打ち切る */
+    }
+    for (let part; reader && !(part = await reader.read()).done;) {
+      len += part.value.length;
+      await written;                                /* 前のぶんを端末が読み終わるまで */
+      if (tok !== mine) return false;               /* 待つ間にログアウト・入り直した。続きは新しいほうが取る */
+      off += part.value.length;
+      const body = torn ? skipTorn(part.value) : part.value;
+      if (body.length) written = writeAll(body);    /* Uint8Array のまま渡せる */
+      moved();
+    }
+  } catch {
     return false;
   }
-  /* 410 = シェルが終わった。メッセージを出してここで止まる。
-     tok を捨てるので打鍵も送られなくなる。sid は作り直しておく —
-     そのままだと再読み込みしても死んだセッションを掴んで詰む */
-  if (res.status === 410) {
-    term.write('\r\n[ logged out — reload the page to start a new session ]\r\n');
-    loggedOut();
-    setSid(newSid());
-    off = 0;
-    return false;
+  if (tok !== mine) return false;
+  off = next;                                       /* サーバーが入れ替わって番号が戻ったときも、ここで合う */
+  if (len < OUTMAX && replay) {                     /* 上限いっぱいなら出し直しの続きがある */
+    await written;                                  /* 出し直しの中の問い合わせに答え終わってから */
+    replay = false;
   }
-  /* 401/410 以外の異常は前段（プロキシなど）が返したもの。本文は HTML の
-     エラーページなので、端末に書けばゴミになる。何も触らず、間を置いて同じ
-     位置から聞き直す。位置を見失うほうがもっと悪い —— off が 0 に落ちると、
-     サーバーがバッファを丸ごと返す（最大 BUFSZ の 256KB） */
-  const next = nextOffset(res);
-  if (!res.ok || !Number.isFinite(next)) {
-    await nap(1000);
-    return true;
-  }
-  if (next - body.length > off) {
-    torn = true;
-    term.write('\x18');                             /* CAN。読みかけの列を打ち切る */
-  }
-  off = next;
-  const more = body.length >= RDMAX;                /* 上限いっぱいなら出し直しの続きがある */
-  if (torn) body = skipTorn(body);
-  if (body.length) await writeAll(body);            /* Uint8Array のまま渡せる */
-  if (!more) replay = false;
   return true;
 }
 
-/* ログイン 1 回につき 1 本。入り直したら、前のぶんはここで終わる */
+/* ログイン 1 回につき 1 本。入り直したら、前のぶんはここで終わる。
+
+   **次を頼むのは、前の返事の本文が届き終わる少し前**（ヘッダの X-Offset で続きの位置が分かる）。
+   終わりまで待つと 1 往復ごとに回線が空き、端末のゲーム（1 コマ 250KB ほど）が ssh より遅く、
+   コマの間隔もばらついた（SPEC.md 3 章）*/
 async function readLoop() {
   const mine = tok;
-  do {
-    if (document.hidden) await untilVisible();      /* 戻ってくるまで聞かない */
-  } while (tok === mine && await readOnce(mine));
+  let at = off;                                     /* 次に頼む位置。off は端末へ書いた位置 */
+  let last = Promise.resolve(true);                 /* 前の返事の take */
+  /* 頼んであるぶんを書き終えるまで待つ。途中で切れていたら、書けたところから頼み直す */
+  const settle = async () => {
+    const ok = await last;
+    last = Promise.resolve(true);
+    if (!ok) at = off;
+    return ok;
+  };
+  while (tok === mine) {
+    if (document.hidden) {
+      await untilVisible();                         /* 戻ってくるまで聞かない */
+      continue;
+    }
+    const ctl = rctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), RTMO);
+    let res;
+    try {
+      res = await api(`/?cmd=r&sid=${sid}&since=${at}&got=${off}`, undefined, ctl.signal);
+    } catch (e) {
+      /* AbortError は裏へ回った・時間切れ。すぐ聞き直す。それ以外は通信の失敗 */
+      clearTimeout(timer);
+      if (e.name !== 'AbortError') await nap(1000);
+      await settle();
+      continue;
+    }
+    const next = nextOffset(res);
+    if (res.ok && Number.isFinite(next)) {
+      at = next;
+      let ended = false;
+      last = take(res, next, last, mine).finally(() => {
+        clearTimeout(timer);
+        ended = true;
+        moved();
+      });
+      while (!ended && at - off > AHEAD) await new Promise(done => { moved = done; });
+      if (ended) await settle();                    /* 切れていたら、位置を戻してから続きを頼む */
+      continue;
+    }
+    clearTimeout(timer);
+    if (!await settle()) continue;                  /* 前のぶんが先。取り直してから、もう一度聞く */
+    if (tok !== mine) return;
+    if (res.status === 401) {
+      expired(mine);
+      return;
+    }
+    /* 410 = シェルが終わった。メッセージを出してここで止まる。
+       tok を捨てるので打鍵も送られなくなる。sid は作り直しておく —
+       そのままだと再読み込みしても死んだセッションを掴んで詰む */
+    if (res.status === 410) {
+      term.write('\r\n[ logged out — reload the page to start a new session ]\r\n');
+      loggedOut();
+      setSid(newSid());
+      off = 0;
+      return;
+    }
+    /* 401/410 以外の異常は前段（プロキシなど）が返したもの。本文は HTML の
+       エラーページなので、端末に書けばゴミになる。何も触らず、間を置いて同じ
+       位置から聞き直す。位置を見失うほうがもっと悪い —— off が 0 に落ちると、
+       サーバーがバッファを丸ごと返す（最大 BUFSZ） */
+    await nap(1000);
+  }
 }

@@ -33,6 +33,85 @@ Object.defineProperty(layer, 'dimensions', {get() {
                          canvas: {width: width * term.cols, height: height * term.rows}}};
 }});
 
+/* Sixel の縦の引き伸ばし（"縦;横;幅;高さ の、縦が横の 2 倍以上）。アドオンは読むだけで使わない。
+   Windows Terminal と同じように、1 点を縦に並べて出す。端末のゲーム（Monocs の quake など）は、これが
+   使える端末へは縦の点を減らして送るので、1 枚の量が半分ほどになる。
+   幅と高さは出したときの点の数。それより下まで帯が続けば、カーソルもそこまで下がる（ゲームが
+   引き伸ばせるかを調べるのに使う）。sixel._dec などはアドオンの内部 */
+const sixel = images._handlers.get('sixel');
+let bands = 0;                        /* 送られてきた改行（-）の数 */
+const sixelPut = sixel.put.bind(sixel), sixelHook = sixel.hook.bind(sixel), sixelEnd = sixel.unhook.bind(sixel);
+sixel.hook = params => { bands = 0; sixelHook(params); };
+sixel.put = (data, start, end) => {
+  for (let i = start; i < end; i++) if (data[i] === 45) bands++;
+  sixelPut(data, start, end);
+};
+sixel.unhook = ok => {
+  const dec = sixel._dec, tall = dec ? Math.floor(dec._states[4] / (dec._states[5] || 1)) : 1;
+  if (!ok || sixel._aborted || !(tall > 1) || !dec.width || !dec.height) return sixelEnd(ok);
+  const w = dec.width, h = Math.max(dec.height, bands * 6 * tall);
+  if (w * h > images._opts.pixelLimit) return true;
+  const rows = Math.min(dec.height, Math.ceil(h / tall));       /* 送られた点の行 */
+  const small = document.createElement('canvas'), big = document.createElement('canvas');
+  small.width = big.width = w; small.height = rows; big.height = h;
+  small.getContext('2d').putImageData(new ImageData(dec.data8.slice(0, w * rows * 4), w, rows), 0, 0);
+  const g = big.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(small, 0, 0, w, rows * tall);
+  if (dec.memoryUsage > 4194304) dec.release();                 /* アドオンと同じ */
+  store.addImage(big);
+  return true;
+};
+
+/* アドオンは、絵が少しでも掛かったマスを丸ごと新しい絵に替える。マスの途中で終わる絵を重ねると、
+   そのマスの残りにあった前の絵が消えて筋になる（引き伸ばした絵の高さは 2 点刻みなので、マスの高さが
+   奇数だと必ずはみ出す）。Windows Terminal と同じに見えるよう、端のマスには前の絵を敷いてから渡す */
+const store = images._storage, addImage = store.addImage.bind(store);
+store.addImage = img => {
+  const {width: cw, height: ch} = layer.cellSize;
+  const cols = Math.ceil(img.width / cw), rows = Math.ceil(img.height / ch);
+  const right = img.width % cw > 0, bottom = img.height % ch > 0;
+  if (!(cw > 0 && ch > 0) || !(right || bottom)) return addImage(img);
+  const buf = term._core.buffer;
+  let g = null;
+  const lay = (row, from, to) => {
+    const line = buf.lines.get(buf.y + buf.ybase + row);
+    for (let c = from; line && c < to;) {
+      const e = line._extendedAttrs[buf.x + c], spec = e && store._images.get(e.imageId);
+      const has = spec && e.tileId >= 0 && line.getBg(buf.x + c) & 0x10000000;       /* HAS_EXTENDED */
+      let n = 1;
+      if (has) {
+        layer._rescaleImage(spec, cw, ch);
+        const src = spec.actual, wide = Math.ceil(src.width / cw), first = e.tileId % wide;
+        for (; c + n < to && first + n < wide; n++) {                  /* 続いているマスは 1 回で */
+          const next = line._extendedAttrs[buf.x + c + n];
+          if (next?.imageId !== e.imageId || next.tileId !== e.tileId + n) break;
+        }
+        /* 前の絵も同じ所までなら、残すものは無い（コマごとに全体を描き直す絵は、いつもこちら）*/
+        const old = {w: src.width - (first + n - 1) * cw, h: src.height - Math.floor(e.tileId / wide) * ch};
+        if (!(bottom && row === rows - 1 && old.h > img.height % ch)
+            && !(right && c + n === cols && old.w > img.width % cw)) {
+          c += n;
+          continue;
+        }
+        if (!g) {
+          const canvas = document.createElement('canvas');
+          canvas.width = cols * cw;
+          canvas.height = rows * ch;
+          g = canvas.getContext('2d');
+        }
+        g.drawImage(src, first * cw, Math.floor(e.tileId / wide) * ch, n * cw, ch, c * cw, row * ch, n * cw, ch);
+      }
+      c += n;
+    }
+  };
+  if (right) for (let r = 0; r < rows; r++) lay(r, cols - 1, cols);
+  if (bottom) lay(rows - 1, 0, right ? cols - 1 : cols);
+  if (!g) return addImage(img);
+  g.drawImage(img, 0, 0);
+  addImage(g.canvas);
+};
+
 /* アドオンが読める iTerm2 の画像は `File=…size=N…:base64` だけ。次の 2 つはここで
    その形に直してから渡す。
      - 分割送信（MultipartFile → FilePart… → FileEnd）。いまの imgcat の既定

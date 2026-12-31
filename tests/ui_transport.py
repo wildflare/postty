@@ -180,3 +180,23 @@ with page() as ws:
     check('時間切れの送り直しで二重にならない',
           ev(ws, f"[({SCREEN}).match(/^ZZHANG$/mg).length,({SCREEN}).match(/^ZZAFTER$/mg).length]")
           == [1, 1], ev(ws, SCREEN)[-200:])
+
+    print('-- 端末が読み終わらない間、先に取るのは少しだけ --')
+    # 取り続けると、大きな出力が xterm の中に溜まり続けて、シェルを待たせる仕組みが効かない
+    idle(ws)
+    ev(ws, """(()=>{ window.__in=[]; window.__held=[]; window.__hold=true; window.__got=0;
+       const _w=term.write.bind(term), _f=window.fetch;
+       term.write=(d,c)=>{ if(typeof d!=='string') window.__in.push(d.slice());
+         _w(d, ()=>{ if(window.__hold&&c) window.__held.push(c); else c&&c(); }); };
+       window.fetch=async(...a)=>{ const r=await _f(...a);
+         if(String(a[0]).includes('cmd=r')) window.__got+=(await r.clone().arrayBuffer()).byteLength; return r; }; })()""")
+    ev(ws, r"api('/?cmd=w&sid='+sid,'seq 100000 299999; echo ZZHO\"\"LD\n')")
+    wait(ws, "window.__in.length>0", 10); time.sleep(2)
+    check('書いているのは 1 本', ev(ws, "window.__in.length") == 1, ev(ws, "window.__in.length"))
+    check('先に取ったのは、1 本ぶんと 64KB まで', ev(ws, "window.__got") <= 262144 + 2 * 65536, ev(ws, "window.__got"))
+    ev(ws, "window.__hold=false; window.__held.forEach(c=>c())")
+    check('続きが流れる', wait(ws, f"/^ZZHOLD$/m.test({SCREEN})", 30), ev(ws, SCREEN)[-160:])
+    check('順番どおりで、1 行も欠けない', ev(ws, """(async()=>{
+       const t=await new Blob(window.__in).text(), m=t.match(/^\\d{6}(?=\\r$)/mg)||[];
+       return m.length===200000 && m.every((x,i)=>+x===100000+i); })()""") is True,
+       ev(ws, "window.__in.length"))
