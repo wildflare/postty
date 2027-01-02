@@ -105,9 +105,12 @@ async function expired(mine) {
   rctl?.abort();
   const limit = performance.now() + 5000;
   while (performance.now() < Math.min(typed + 800, limit)) await nap(100);
-  showLogin(out || q.length ? 'Login expired. What you typed will be sent after you log in '
-                              + '(reload the page to discard it).'
-                            : 'Login expired. Please log in again.');
+  showLogin(out || q.length
+    ? T('ログインが切れました。打った文字は、入り直すと送られます（捨てるなら、ページを再読み込み）。',
+        'Login expired. What you typed will be sent after you log in '
+        + '(reload the page to discard it).')
+    : T('ログインが切れました。もう一度ログインしてください。',
+        'Login expired. Please log in again.'));
 }
 
 /* 預かったぶんに片を付けて、送り始める。シェルの番号が分かるまでは送らない */
@@ -119,7 +122,8 @@ async function release() {
   if (held && (out || q.length) && id !== shell) {
     q = [];
     out = null;
-    term.write('\r\n[ this is a new shell — what you typed before logging in was not sent ]\r\n');
+    term.write('\r\n' + T('[ 新しいシェルです — ログインし直す前に打った文字は送っていません ]',
+                          '[ this is a new shell — what you typed before logging in was not sent ]') + '\r\n');
   }
   shell = id;
   held = false;
@@ -284,7 +288,8 @@ async function readLoop() {
        tok を捨てるので打鍵も送られなくなる。sid は作り直しておく —
        そのままだと再読み込みしても死んだセッションを掴んで詰む */
     if (res.status === 410) {
-      term.write('\r\n[ logged out — reload the page to start a new session ]\r\n');
+      term.write('\r\n' + T('[ 終わりました — 再読み込みすると、新しく始まります ]',
+                            '[ logged out — reload the page to start a new session ]') + '\r\n');
       loggedOut();
       setSid(newSid());
       off = 0;

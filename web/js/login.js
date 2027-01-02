@@ -3,7 +3,7 @@ async function doLogin() {
   const button = $('b');
   $('er').textContent = '';
   button.disabled = true;
-  button.textContent = 'Logging in…';               /* PAM は失敗時に 3 秒近くかかる */
+  button.textContent = T('ログイン中…', 'Logging in…');               /* PAM は失敗時に 3 秒近くかかる */
   try {
     const res = await fetch('/?cmd=login&u=' + encodeURIComponent($('u').value),
                             {method: 'POST', body: $('p').value});
@@ -14,10 +14,10 @@ async function doLogin() {
       start();
     } else loginFailed(res.status);
   } catch {
-    $('er').textContent = 'Cannot reach the server.';
+    $('er').textContent = T('サーバーにつながりません。', 'Cannot reach the server.');
   } finally {
     button.disabled = false;
-    button.textContent = 'Log in';
+    button.textContent = T('ログイン', 'Log in');
   }
 }
 
@@ -27,8 +27,9 @@ function loginFailed(status) {
     LS.removeItem('pw');
     $('p').value = '';
   }
-  $('er').textContent = tooMany ? 'Too many attempts. Wait a minute.'
-                                : 'Incorrect username or password.';
+  $('er').textContent = tooMany
+    ? T('失敗が続いています。1 分ほど待ってください。', 'Too many attempts. Wait a minute.')
+    : T('ユーザー名かパスワードが違います。', 'Incorrect username or password.');
   $('p').focus();
 }
 

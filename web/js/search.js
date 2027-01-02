@@ -88,7 +88,7 @@ function sclose() {
 search.onDidChangeResults(({resultIndex, resultCount}) => {
   /* 当たりが highlightLimit（1000）を超えると resultIndex は -1 で来る */
   const nth = resultIndex < 0 ? '?' : resultIndex + 1;
-  $('sn').textContent = !sq.value ? '' : !resultCount ? 'No results' : nth + '/' + resultCount;
+  $('sn').textContent = !sq.value ? '' : !resultCount ? T('なし', 'No results') : nth + '/' + resultCount;
   shPlace();
 });
 sq.addEventListener('input', () => sfind(true));

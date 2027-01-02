@@ -47,7 +47,8 @@ function onKey(e) {
   if (ctrl && e.shiftKey && e.code === 'KeyL') {
     e.preventDefault();
     copyText(ptlog());
-    notice('Input log copied (' + recs.length + ' events)');
+    notice(T('入力の記録をコピーしました（' + recs.length + ' 件）',
+             'Input log copied (' + recs.length + ' events)'));
     return false;
   }
   /* 検索欄。Ctrl+Shift+F はいつでも。Ctrl+F は代替画面（vim・less・htop など全画面の

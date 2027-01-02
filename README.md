@@ -46,14 +46,16 @@ make
 ```
 
 ```
-認証: PAM (login サービス)
 listening on 0.0.0.0:22888
+authentication: PAM (the login service)
 open: http://192.168.1.50:22888/
-      (/home/pi/postty/postty.url にも控えてあります)
+      (also written to /home/pi/postty/postty.url)
 ```
 
 Open the URL in a browser and log in. The URL is also written to `postty.url` (mode 0600) next to
-the program. (Server messages, comments and the design documents are in Japanese; the page itself is in English.)
+the program. The page is in Japanese when the
+browser's language is Japanese, and in English otherwise. Server messages follow `LANG` in the
+same way. (Comments and the design documents are in Japanese.)
 
 | Variable | Meaning | Default |
 |---|---|---|

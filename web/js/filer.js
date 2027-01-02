@@ -80,13 +80,13 @@ function addDirRow(path, name) {
   /* フォルダは zip にして流す。中身の総量は事前に分からないので
      Content-Length が付かず、ブラウザの進捗は「サイズ不明」のまま進む */
   addRow({name, dir: true,
-          dl: dlink('dz', path, name + '.zip', 'Download as .zip'),
+          dl: dlink('dz', path, name + '.zip', T('.zip でダウンロード', 'Download as .zip')),
           cells: [span('nm', '\u{1F4C1} ' + name), span('sz', '—'), span('dt', '')],
           act: () => fls(path)});
 }
 
 function addFileRow(path, name, size, mtime) {
-  const dl = dlink('dl', path, name, 'Download');
+  const dl = dlink('dl', path, name, T('ダウンロード', 'Download'));
   addRow({name, dir: false, dl,
           cells: [span('nm', '\u{1F4C4} ' + name), span('sz', fsz(size)), span('dt', fdt(mtime))],
           act: () => dl.click()});
@@ -99,9 +99,10 @@ async function fls(path, want) {
   try {
     const res = await api('/?cmd=ls' + (path ? '&p=' + encodeURIComponent(path) : ''));
     if (res.ok) showList(await res.json(), want);
-    else fst(res.status === 401 ? 'Session expired.' : 'Cannot open (' + res.status + ')');
+    else fst(res.status === 401 ? T('ログインが切れました。', 'Session expired.')
+             : T('開けません', 'Cannot open') + ' (' + res.status + ')');
   } catch {
-    fst('Cannot reach the server.');
+    fst(T('サーバーにつながりません。', 'Cannot reach the server.'));
   }
 }
 
@@ -124,7 +125,8 @@ function showList(list, want) {
   /* パスの表示は一覧を組み終えてから。先に出すと、一瞬だけ「新しいパス＋
      古い一覧」になる（見た目の問題であると同時に、テストの待ち条件も狂う）*/
   $('fpp').textContent = list.path;
-  fst(list.e.length + ' items' + (list.more ? ' (truncated)' : ''));
+  fst(T(list.e.length + ' 件' + (list.more ? '（多いので途中まで）' : ''),
+        list.e.length + ' items' + (list.more ? ' (truncated)' : '')));
 }
 
 /* 開く経路はこれだけ。シェルの `,files` が OSC 9993 にパスを載せて吐くので、

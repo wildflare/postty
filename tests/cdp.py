@@ -69,15 +69,15 @@ class WS:
 DOM = os.environ.get('WT_DOM') == '1'
 GPU = ['--disable-gpu'] if DOM else ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
 
-def launch(url):
-    """chromium を起こしてページを開く。戻りは (プロセス, WS, プロファイルの置き場)"""
+def launch(url, lang='en-US'):
+    """chromium を起こしてページを開く。lang はブラウザの言語（ページの言葉が決まる）。戻りは (プロセス, WS, プロファイルの置き場)"""
     profile = tempfile.mkdtemp(prefix='wt-chromium-')
     port = free_port()
     # password-store: デスクトップのある環境では、最初の通信の前に鍵束（keyring）の返事を
     # 待ち続けて、どのページも開けなくなる
     p = subprocess.Popen(['chromium', '--headless', '--no-sandbox', '--password-store=basic', *GPU,
                           f'--remote-debugging-port={port}', f'--user-data-dir={profile}',
-                          '--window-size=1200,800', url],
+                          '--window-size=1200,800', f'--accept-lang={lang}', url],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True, env={**os.environ, 'TMPDIR': profile})
     for _ in range(120):

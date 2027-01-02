@@ -5,7 +5,8 @@ function start() {
   guard(true);
   applyFont();
   term.focus();                   /* これが無いと一度クリックするまで打てない */
-  term.write('[ postty — no WebSocket — type "' + fcmd + '" to browse ]\r\n');
+  term.write(T('[ postty — WebSocket なし — ファイルの一覧は "' + fcmd + '" ]',
+               '[ postty — no WebSocket — type "' + fcmd + '" to browse ]') + '\r\n');
   release();                      /* 大きさを知らせ、預かっていた打鍵があれば送る */
   readLoop();
 }

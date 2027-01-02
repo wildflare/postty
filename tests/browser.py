@@ -8,10 +8,10 @@ SCREEN = ("[...Array(term.buffer.active.length).keys()]"
           ".map(i=>term.buffer.active.getLine(i).translateToString(true)).join('\\n')")
 
 @contextlib.contextmanager
-def page(url=None):
+def page(url=None, lang='en-US'):
     """ログイン済みのページを開いて WS を渡す。抜けるときに片付け、結果で終了する。
     url を渡したら、そこを開いただけ（ログイン画面）で渡す"""
-    proc, ws, profile = launch(url or f'http://127.0.0.1:{PORT}/?t={TOK}')
+    proc, ws, profile = launch(url or f'http://127.0.0.1:{PORT}/?t={TOK}', lang)
     try:
         ws.cmd('Runtime.enable'); ws.cmd('Page.enable')
         if url is None:

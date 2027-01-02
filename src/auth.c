@@ -79,7 +79,7 @@ static void login_done(evutil_socket_t fd, short what, void *arg) {
     on_close(l->req, NULL, NULL);
     if(ok) {
         const char *tok = issue_token();
-        wt_log("[auth] ログイン成功: %s", l->user);
+        wt_log("[auth] login: %s", l->user);
         send_text(l->req, tok, strlen(tok));
     } else {
         g_fails++;

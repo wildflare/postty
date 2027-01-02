@@ -54,7 +54,9 @@ async function readable(items) {
     try {
       await f.slice(0, 1).arrayBuffer();
     } catch {
-      throw new Error(`'${f.name}' is a folder — this browser cannot read dropped folders (use Folder…)`);
+      throw new Error(T(
+        `「${f.name}」はフォルダです。このブラウザはドラッグしたフォルダを読めません（「フォルダを送る…」を使ってください）`,
+        `'${f.name}' is a folder — this browser cannot read dropped folders (use Folder…)`));
     }
   }
   return items;
@@ -66,9 +68,11 @@ async function readable(items) {
    送信中の 1 本をその場で切る signal。1 つの AbortController が両方を兼ねる */
 let upload = null;                 /* 送っている間だけ AbortController が入る */
 
-const cancelled = label => new Error('Cancelled — ' + label + ' is incomplete on the server');
+const cancelled = label => new Error(
+  T('中止しました — ' + label + ' は途中までしか届いていません',
+    'Cancelled — ' + label + ' is incomplete on the server'));
 const failed = (label, status) =>
-  new Error('Upload failed: ' + label + (status ? ' (' + status + ')' : ''));
+  new Error(T('送れませんでした: ', 'Upload failed: ') + label + (status ? ' (' + status + ')' : ''));
 
 /* 1 本送る。だめなら利用者に見せる文を持った Error を投げる */
 async function put(url, body, label) {
@@ -111,7 +115,8 @@ async function sendAll(items, home, touched) {
   }
   /* 作っただけのフォルダも数に入れる。空のフォルダだけを上げたときに
      「Uploaded 0 file(s)」と言うと、何も起きなかったように読める */
-  return `Uploaded ${files} file(s)` + (dirs ? ` + ${dirs} folder(s)` : '');
+  return T(`${files} ファイル` + (dirs ? `と ${dirs} フォルダ` : '') + 'を送りました',
+           `Uploaded ${files} file(s)` + (dirs ? ` + ${dirs} folder(s)` : ''));
 }
 
 function uploading(on) {
@@ -131,7 +136,7 @@ async function fup(collect) {
   let msg;
   try {
     const items = await collect().catch(e => {
-      throw failed(e.message || 'cannot read what was dropped');
+      throw failed(e.message || T('ドラッグしたものを読めません', 'cannot read what was dropped'));
     });
     msg = await sendAll(items, home, touched);
   } catch (e) {

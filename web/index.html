@@ -36,32 +36,35 @@
 <div id="t"></div>
 <output id="lk" hidden></output>
 <search id="sr" hidden>
- <input id="sq" placeholder="Find" aria-label="Find" autocomplete="off" spellcheck="false" autocapitalize="off">
+ <input id="sq" placeholder="Find" aria-label="Find" data-ja="検索" autocomplete="off" spellcheck="false" autocapitalize="off">
  <span id="sn" role="status"></span>
- <button type="button" class="icon" id="su" title="Previous (Shift+Enter)">&uarr;</button>
- <button type="button" class="icon" id="sd" title="Next (Enter)">&darr;</button>
- <button type="button" class="icon" id="sx" title="Close (Esc)">&times;</button>
+ <button type="button" class="icon" id="su" title="Previous (Shift+Enter)" data-ja="前へ (Shift+Enter)">&uarr;</button>
+ <button type="button" class="icon" id="sd" title="Next (Enter)" data-ja="次へ (Enter)">&darr;</button>
+ <button type="button" class="icon" id="sx" title="Close (Esc)" data-ja="閉じる (Esc)">&times;</button>
 </search>
 
 <!-- ログイン画面 -->
 <form id="lg" hidden><div id="card">
 <div id="host"></div>
 <div id="addr"></div>
-<input id="u" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="off">
-<input id="p" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password">
-<button id="b">Log in</button>
+<input id="u" placeholder="Username" aria-label="Username" data-ja="ユーザー名" autocomplete="username" autocapitalize="off">
+<input id="p" type="password" placeholder="Password" aria-label="Password" data-ja="パスワード" autocomplete="current-password">
+<button id="b" data-ja="ログイン">Log in</button>
 <p id="er" role="alert"></p>
-<label><input type="checkbox" id="rm" checked> Remember on this browser</label>
-<details><summary>Appearance</summary>
-<input id="ff" placeholder="Font, e.g. Menlo (blank = default)" aria-label="Font" autocapitalize="off">
-<input id="fs" type="number" min="6" max="48" placeholder="Size" aria-label="Font size">
-<p id="advn">Applies after login.</p>
-<button type="button" class="btn" id="fg" hidden>Forget saved login</button>
+<label><input type="checkbox" id="rm" checked>
+ <span data-ja="このブラウザに覚えておく">Remember on this browser</span></label>
+<details><summary data-ja="見た目">Appearance</summary>
+<input id="ff" placeholder="Font, e.g. Menlo (blank = default)" aria-label="Font"
+ data-ja="フォント（例: Menlo。空なら既定）" data-ja-label="フォント" autocapitalize="off">
+<input id="fs" type="number" min="6" max="48" placeholder="Size" aria-label="Font size"
+ data-ja="大きさ" data-ja-label="字の大きさ">
+<p id="advn" data-ja="ログインすると反映されます。">Applies after login.</p>
+<button type="button" class="btn" id="fg" hidden data-ja="覚えたログインを消す">Forget saved login</button>
 </details>
 <!-- 畳んでおく。以前ここに常時出していた説明文は消した（ad5350e）ので、
      読みたい人だけ開く形にする -->
-<details id="hlp"><summary>Help</summary>
-<dl>
+<details id="hlp"><summary data-ja="ヘルプ">Help</summary>
+<dl id="hen">
 <dt>Signing in</dt>
 <dd>Your system account &mdash; the same as SSH.</dd>
 <dt>Files</dt>
@@ -85,21 +88,42 @@ included, newest first: <code>Enter</code> goes down, <code>Shift+Enter</code> u
 <dd class="pl"><span class="w">Plain HTTP.</span> Your password and keystrokes cross the
 network in the clear.</dd>
 </dl>
+<!-- 日本語の文の中で改行しない。改行は空白になって見える -->
+<dl id="hja">
+<dt>ログイン</dt>
+<dd>このサーバーのアカウントで入ります（SSH と同じ）。</dd>
+<dt>ファイル</dt>
+<dd><code class="fcmd">files</code>（または <code><span class="fcmd">files</span> /etc</code>）と打つと一覧が開きます。ファイルやフォルダをそこへドラッグすると送れます。フォルダは <code>.zip</code>
+で受け取れます。</dd>
+<dt>コピーと貼り付け</dt>
+<dd>選択して <code>Ctrl-C</code> でコピーします。何も選択していなければ、ふつうの <code>^C</code>
+です。貼り付けは <code>Ctrl-V</code>。</dd>
+<dt>リンクと検索</dt>
+<dd>リンクは <code>Ctrl</code>+クリックで開きます。<code>Ctrl+F</code> は流れた行も含めた検索で、新しいほうから探します。<code>Enter</code> で下へ、<code>Shift+Enter</code> で上へ、<code>Esc</code>
+で閉じます。vim や less の中では <code>Ctrl+F</code> は <code>^F</code> のままなので、
+<code>Ctrl+Shift+F</code> を使います。</dd>
+<dt>つなぎ直し</dt>
+<dd>再読み込みすると、同じシェルの続きから使えます。終わるときは <code>exit</code>。</dd>
+<dt>覚えておく</dt>
+<dd>ユーザー名とパスワードをこのブラウザに保存します。<span class="w">ほかの人も使うパソコンでは外してください。</span></dd>
+<dt class="pl">暗号化なし</dt>
+<dd class="pl"><span class="w">平文の HTTP です。</span>パスワードと打った文字が、ネットワークをそのまま流れます。</dd>
+</dl>
 </details>
 </div></form>
 
 <!-- ファイラー。モーダルの <dialog> なので、開いている間は後ろの端末に触れず
      （焦点も移らない）、Esc と背景のクリック（closedby）で閉じるのはブラウザがやる -->
 <dialog id="fp" closedby="any" aria-labelledby="fpp">
- <header><span id="fpp"></span><button type="button" class="icon" id="fcl" title="Close"
+ <header><span id="fpp"></span><button type="button" class="icon" id="fcl" title="Close" data-ja="閉じる"
   command="close" commandfor="fp">&times;</button></header>
  <div id="flist" tabindex="-1" autofocus></div>
  <footer>
-  <button type="button" class="btn" id="fu">Upload…</button>
-  <button type="button" class="btn" id="fd">Folder…</button>
-  <button type="button" class="btn" id="fc" hidden>Cancel</button>
+  <button type="button" class="btn" id="fu" data-ja="送る…">Upload…</button>
+  <button type="button" class="btn" id="fd" data-ja="フォルダを送る…">Folder…</button>
+  <button type="button" class="btn" id="fc" hidden data-ja="中止">Cancel</button>
   <span id="fst" role="status"></span>
-  <span id="fkb">&uarr;&darr; move &middot; Enter open &middot; &#8679;Enter download
+  <span id="fkb" data-ja="↑↓ 移動 · Enter 開く · ⇧Enter ダウンロード · ⌫ 上へ · Esc 閉じる">&uarr;&darr; move &middot; Enter open &middot; &#8679;Enter download
    &middot; &#9003; up &middot; Esc close</span>
  </footer>
  <input type="file" id="fin" multiple hidden>
@@ -107,6 +131,7 @@ network in the clear.</dd>
 </dialog>
 
 <script>
+/* @include js/lang.js */
 /* @include js/dom.js */
 /* @include js/links.js */
 /* @include js/width.js */

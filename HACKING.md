@@ -45,9 +45,9 @@ WebSocket を使わず、HTTP の POST だけで PTY とブラウザを繋ぐ We
 
 ```sh
 make          # postty を作る（web/ → build/page.h の変換を含む）
-make test     # 受け入れテスト 224 項目（約 55 秒）
+make test     # 受け入れテスト 232 項目（約 55 秒）
 make stress   # 6 シェル並行 + 読み出しの 2 割を強制中断（約 5 秒）
-make uitest   # ブラウザでの確認 297 項目（chromium が要る。test には含めない、約 2 分）
+make uitest   # ブラウザでの確認 337 項目（chromium が要る。test には含めない、約 2 分）
               # WebGL は SwiftShader で描く。WT_DOM=1 make uitest で DOM の描き方
 make ubsan    # test と stress を UBSan（未定義動作）下で（約 55 秒）
 make memcheck # test と stress を valgrind（メモリの誤りと漏れ）下で（約 60 秒）
@@ -143,6 +143,7 @@ JS は `web/index.html` に並んでいる順につながって 1 つの `<scrip
 
 | `web/js/` | 中身 |
 |---|---|
+| `lang.js` | 画面の言葉。`T(日本語, 英語)` と `data-ja`（`index.html`）。ブラウザの言語で決まる |
 | `dom.js` | `$` `nap` `setHost` |
 | `links.js` | URL と OSC 8 のリンク。`openLink` `URLRE` `linkTip` `notice` |
 | `width.js` | 文字の幅。`WIDE` `useWcwidth` |

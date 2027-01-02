@@ -269,7 +269,7 @@ static int zip_fill(void *arg, struct evbuffer *out) {
 
 static void zip_end(void *arg) {
     struct zip *z = arg;
-    if(z->skipped) wt_log("[zip] %d 個は読めなかった", z->skipped);
+    if(z->skipped) wt_log("[zip] %d unreadable, skipped", z->skipped);
     if(z->fd >= 0) close(z->fd);
     for(struct item *it; (it = z->todo) != NULL; free(it)) z->todo = it->next;
     deflateEnd(&z->z);

@@ -121,6 +121,18 @@ void wt_log(const char *fmt, ...) {
 static const char *g_host = HOST;   /* PT_HOST。srv_bind と案内表示で共有する */
 static int g_index;                 /* 何番目のワーカーか */
 
+/* 案内とエラーの言葉。環境の言語（LC_ALL・LC_MESSAGES・LANG）が日本語なら日本語、ほかは英語。
+   ページの言葉はブラウザの言語で決まる（web/js/lang.js）*/
+static int japanese(void) {
+    static const char *const names[] = {"LC_ALL", "LC_MESSAGES", "LANG"};
+    for(size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        const char *v = getenv(names[i]);
+        if(v && v[0]) return strncmp(v, "ja", 2) == 0;
+    }
+    return 0;
+}
+#define T(ja, en) (japanese() ? (ja) : (en))
+
 /* 環境変数を読む。SSH トンネル越しに使うなら PT_HOST=127.0.0.1 で LAN に晒さない */
 static int read_env(void) {
     const char *v;
@@ -135,7 +147,8 @@ static int read_env(void) {
         char *end;
         long sec = strtol(v, &end, 10);
         if(*end || sec < 1 || sec > 31536000) {
-            printf("Error! PT_EXPIRE は秒数です（1〜31536000）\n");
+            printf(T("Error! PT_EXPIRE は秒数です（1〜31536000）\n",
+                     "Error! PT_EXPIRE must be a number of seconds (1-31536000)\n"));
             return 0;
         }
         g_expire = (int)sec;
@@ -143,8 +156,9 @@ static int read_env(void) {
     if((v = getenv("PT_FILES")) && v[0]) {
         /* 名前はシェルのスクリプトに埋め込む。おかしな文字は入れさせない */
         if(!name_ok(v) || strlen(v) >= sizeof g_files) {
-            printf("Error! PT_FILES に使えるのは英数字と _ , . : %% - だけです"
-                   "（最大 %zu 文字）\n", sizeof g_files - 1);
+            printf(T("Error! PT_FILES に使えるのは英数字と _ , . : %% - だけです（最大 %zu 文字）\n",
+                     "Error! PT_FILES may only use letters, digits and _ , . : %% - (up to %zu characters)\n"),
+                   sizeof g_files - 1);
             return 0;
         }
         snprintf(g_files, sizeof g_files, "%s", v);
@@ -152,7 +166,8 @@ static int read_env(void) {
     if((v = getenv("PT_TOKEN")) && v[0]) {
         /* 資格情報を黙って切り詰めると弱くなる。入らなければ起動を断る */
         if(strlen(v) >= sizeof g_token) {
-            printf("Error! PT_TOKEN が長すぎます（最大 %zu 文字）\n", sizeof g_token - 1);
+            printf(T("Error! PT_TOKEN が長すぎます（最大 %zu 文字）\n",
+                     "Error! PT_TOKEN is too long (up to %zu characters)\n"), sizeof g_token - 1);
             return 0;
         }
         snprintf(g_token, sizeof g_token, "%s", v);
@@ -190,11 +205,11 @@ static void announce(void) {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);   /* 0600: 他人に読ませない */
     if(fd >= 0) { dprintf(fd, "%s\n", url); close(fd); }
 
-    printf("認証: PAM (login サービス)\n");
+    printf(T("認証: PAM (login サービス)\n", "authentication: PAM (the login service)\n"));
     if(g_workers > 1)
-        printf("ワーカー %d 個 (%d-%d)\n", g_workers, g_port, g_port + g_workers - 1);
+        printf(T("ワーカー %d 個 (%d-%d)\n", "%d workers (%d-%d)\n"), g_workers, g_port, g_port + g_workers - 1);
     printf("open: %s\n", url);
-    printf("      (%s にも控えてあります)\n", path);
+    printf(T("      (%s にも控えてあります)\n", "      (also written to %s)\n"), path);
 }
 
 int main(int argc, char *argv[]) {

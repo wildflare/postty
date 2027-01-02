@@ -759,7 +759,12 @@ sed が `build/page.h`（C の文字列）へ変換して埋め込む。**`build
 - タブのタイトルは `<ホスト名> — postty`。`cmd=cfg` が返るまでは
   `location.hostname` を出しておき、返ったらログイン画面の見出しと一緒に差し替える
   （`setHost`）。サーバーを何台か開いたとき、タブだけで見分けられるように
-- ログイン画面は英語。ホスト名と URL を大きく出し（`cmd=cfg` が返す）、
+- **画面の言葉は日本語と英語。** ブラウザの言語（`navigator.language`）が日本語なら日本語、
+  ほかは英語（`web/js/lang.js`）。サーバーの設定は見ない —— 見る人の環境で決まるほうが自然で、
+  1 台を違う言葉の人が使える。JS の文は `T(日本語, 英語)`、`index.html` の文は `data-ja`。
+  `<html lang>` は `en` のまま（変えると端末の `monospace` の字まで替わりうる）。`?perf` の数字と、
+  サーバーが返す誤りの文は英語だけ。起動の案内は、サーバーの側の `LANG` などで選ぶ（`src/main.c`）
+- ログイン画面は、ホスト名と URL を大きく出し（`cmd=cfg` が返す）、
   **常に見えるのはユーザー名・パスワード・「記憶する」の 3 つだけ**。フォント指定と
   「Forget saved login」は `Appearance` の `<details>` に畳んである（どちらも
   たまにしか使わない）。「ログイン後に効く」の注記はフォント欄の直下に置く ——
@@ -1266,9 +1271,9 @@ sed が `build/page.h`（C の文字列）へ変換して埋め込む。**`build
 ## 11. テスト
 
 ```sh
-make test     # 受け入れテスト 224 項目（約 55 秒。うち 45 秒は保留を待つ 1 項目）
+make test     # 受け入れテスト 232 項目（約 55 秒。うち 45 秒は保留を待つ 1 項目）
 make stress   # 6 シェル並行。読み出しの 2 割を強制中断して出力の欠落を見る（約 5 秒）
-make uitest   # ブラウザでの確認 297 項目（chromium が要る。約 2 分。WT_DOM=1 で DOM の描き方）
+make uitest   # ブラウザでの確認 337 項目（chromium が要る。約 2 分。WT_DOM=1 で DOM の描き方）
 make ubsan    # test と stress を UBSan（未定義動作）下で（約 55 秒）
 make memcheck # test と stress を valgrind（メモリの誤りと漏れ）下で（約 60 秒）
 make asan     # test と stress を ASan / UBSan 下で（カーネルによっては動かない。下記）
